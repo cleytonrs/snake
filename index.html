@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Start Screen -->
+    <div id="start-screen" class="screen active">
+        <h1 class="game-title">Snake</h1>
+        <div class="high-score-display">
+            <span>High Score: </span><span id="start-high-score">0</span>
+        </div>
+        <button id="start-button">Start Game</button>
+        <div class="controls-info">
+            <p>Controls: Arrow Keys or WASD</p>
+            <p>Pause: Escape or P</p>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+        <div id="hud">
+            <span>Score: <span id="hud-score">0</span></span>
+            <span>Speed: <span id="hud-speed">1</span></span>
+            <span>High Score: <span id="hud-high-score">0</span></span>
+        </div>
+        <div id="game-board"></div>
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="hidden">
+            <p class="pause-text">Paused</p>
+            <button id="resume-button">Resume</button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="screen">
+        <h2 id="game-over-title">Game Over</h2>
+        <p class="final-score">Score: <span id="final-score">0</span></p>
+        <p id="new-high-score-indicator" class="hidden">New High Score!</p>
+        <div class="game-over-buttons">
+            <button id="play-again-button">Play Again</button>
+            <button id="main-menu-button">Main Menu</button>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
