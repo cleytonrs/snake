@@ -2,6 +2,8 @@
 
 🐍 A browser-based Snake game built with vanilla HTML, CSS, and JavaScript. No frameworks, no build tools, no network requests — just open and play.
 
+👉 **[Play the Live Demo here](https://cleytonrs.github.io/snake/)**
+
 ## How to Play
 
 1. Open `index.html` in any modern browser (Chrome, Firefox, Safari, Edge)
