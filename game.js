@@ -187,6 +187,29 @@ function oppositeDirection(direction) {
   }
 }
 
+/**
+ * Minimum swipe distance (in CSS pixels) for a touch gesture to count as a
+ * direction change. Shorter movements are treated as taps and ignored.
+ */
+const SWIPE_MIN_DISTANCE = 30;
+
+/**
+ * Converts a swipe gesture (finger displacement) into a game direction.
+ * The dominant axis wins; gestures shorter than minDistance return null.
+ * Screen coordinates grow downwards, so a positive dy means 'down'.
+ * @param {number} dx - Horizontal displacement (end.x - start.x)
+ * @param {number} dy - Vertical displacement (end.y - start.y)
+ * @param {number} [minDistance=SWIPE_MIN_DISTANCE] - Minimum distance on the dominant axis
+ * @returns {Direction|null} The swipe direction, or null if too short
+ */
+function swipeToDirection(dx, dy, minDistance = SWIPE_MIN_DISTANCE) {
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  if (Math.max(absX, absY) < minDistance) return null;
+  if (absX > absY) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
 // =============================================================================
 // CONTROLLER LAYER - STORAGE ADAPTER
 // =============================================================================
@@ -255,6 +278,8 @@ if (typeof module !== 'undefined' && module.exports) {
     calculateTickInterval: calculateTickInterval,
     isValidDirectionChange: isValidDirectionChange,
     oppositeDirection: oppositeDirection,
+    swipeToDirection: swipeToDirection,
+    SWIPE_MIN_DISTANCE: SWIPE_MIN_DISTANCE,
     StorageAdapter: StorageAdapter,
     STORAGE_KEY: STORAGE_KEY,
     // InputHandler helpers exported for testing
@@ -353,9 +378,10 @@ const KEY_DIRECTION_MAP = {
 const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /**
- * InputHandler - captures keyboard events and translates them into game actions.
- * Manages key-to-direction mapping, input buffering, repeat filtering, and
- * context-dependent key routing (start/restart, pause, direction).
+ * InputHandler - captures keyboard and touch events and translates them into game actions.
+ * Manages key-to-direction mapping, input buffering, repeat filtering,
+ * context-dependent key routing (start/restart, pause, direction), swipe
+ * gestures on the game screen and the on-screen D-pad for touch devices.
  */
 const InputHandler = {
   /** @type {object|null} Reference to the game controller */
@@ -363,6 +389,12 @@ const InputHandler = {
 
   /** @type {function|null} Bound keydown handler for cleanup */
   _boundHandler: null,
+
+  /** @type {{x: number, y: number}|null} Start point of the current swipe */
+  _touchStart: null,
+
+  /** @type {Array<{target: EventTarget, type: string, handler: function, options: object}>} Touch listeners for cleanup */
+  _touchListeners: [],
 
   /**
    * Attaches keydown listener to document.
@@ -378,17 +410,117 @@ const InputHandler = {
     this._controller = gameController;
     this._boundHandler = this.handleKeyDown.bind(this);
     document.addEventListener('keydown', this._boundHandler);
+    this._initTouch();
   },
 
   /**
-   * Removes the keydown listener from document.
+   * Removes the keydown and touch listeners.
    */
   destroy() {
     if (this._boundHandler) {
       document.removeEventListener('keydown', this._boundHandler);
       this._boundHandler = null;
     }
+    this._touchListeners.forEach(function(l) {
+      l.target.removeEventListener(l.type, l.handler, l.options);
+    });
+    this._touchListeners = [];
+    this._touchStart = null;
     this._controller = null;
+  },
+
+  /**
+   * Registers a listener and remembers it so destroy() can remove it.
+   * @private
+   */
+  _listen(target, type, handler, options) {
+    if (!target) return;
+    const bound = handler.bind(this);
+    target.addEventListener(type, bound, options);
+    this._touchListeners.push({ target: target, type: type, handler: bound, options: options });
+  },
+
+  /**
+   * Sets up touch input: swipe gestures anywhere on the game screen,
+   * the on-screen D-pad buttons and the pause button.
+   * @private
+   */
+  _initTouch() {
+    const gameScreen = document.getElementById('game-screen');
+
+    // Swipe gestures
+    this._listen(gameScreen, 'touchstart', function(event) {
+      // Taps on buttons (D-pad, pause, resume) are handled by the buttons themselves
+      if (event.touches.length !== 1 || event.target.closest('button')) {
+        this._touchStart = null;
+        return;
+      }
+      const touch = event.touches[0];
+      this._touchStart = { x: touch.clientX, y: touch.clientY };
+    }, { passive: true });
+
+    // Block page scrolling / pull-to-refresh while swiping on the game screen
+    this._listen(gameScreen, 'touchmove', function(event) {
+      if (this._touchStart && event.cancelable) {
+        event.preventDefault();
+      }
+    }, { passive: false });
+
+    this._listen(gameScreen, 'touchend', function(event) {
+      if (!this._touchStart) return;
+      const touch = event.changedTouches[0];
+      const direction = swipeToDirection(
+        touch.clientX - this._touchStart.x,
+        touch.clientY - this._touchStart.y
+      );
+      this._touchStart = null;
+      if (direction) {
+        this.applyDirection(direction);
+      }
+    }, { passive: true });
+
+    this._listen(gameScreen, 'touchcancel', function() {
+      this._touchStart = null;
+    }, { passive: true });
+
+    // On-screen D-pad: react on pointerdown for an immediate response
+    // (click would only fire after the finger is lifted)
+    const dpadButtons = document.querySelectorAll('#touch-controls [data-direction]');
+    for (let i = 0; i < dpadButtons.length; i++) {
+      this._listen(dpadButtons[i], 'pointerdown', function(event) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        this.applyDirection(event.currentTarget.dataset.direction);
+      });
+    }
+
+    this._listen(document.getElementById('pause-button'), 'click', function() {
+      if (this._controller && this._controller.getActiveScreen() === 'game-screen') {
+        this._controller.togglePause();
+      }
+    });
+  },
+
+  /**
+   * Buffers a direction change coming from any input source (keyboard, swipe, D-pad).
+   * Ignored outside the game screen and while paused. Validates against the last
+   * accepted direction in this tick (nextDirection) to prevent 180-degree reversals.
+   * @param {Direction} direction
+   */
+  applyDirection(direction) {
+    if (!this._controller) return;
+    if (this._controller.getActiveScreen() !== 'game-screen') return;
+
+    const gameState = this._controller.getGameState();
+
+    // Ignore direction input when there is no running game or it is paused
+    if (!gameState || gameState.isPaused) return;
+
+    // The effective current direction is nextDirection (if set) or direction
+    const currentEffective = gameState.nextDirection || gameState.direction;
+    if (isValidDirectionChange(currentEffective, direction)) {
+      gameState.nextDirection = direction;
+    }
   },
 
   /**
@@ -431,18 +563,8 @@ const InputHandler = {
 
     // Handle direction keys (only on game screen, not paused)
     const direction = KEY_DIRECTION_MAP[key];
-    if (direction && activeScreen === 'game-screen') {
-      const gameState = this._controller.getGameState();
-
-      // Ignore direction input when paused
-      if (gameState && gameState.isPaused) return;
-
-      // Buffer direction change: validate against last accepted direction in this tick
-      // The effective current direction is nextDirection (if set) or direction
-      const currentEffective = gameState.nextDirection || gameState.direction;
-      if (isValidDirectionChange(currentEffective, direction)) {
-        gameState.nextDirection = direction;
-      }
+    if (direction) {
+      this.applyDirection(direction);
     }
   }
 };

@@ -17,6 +17,7 @@
         <div class="controls-info">
             <p>Controls: Arrow Keys or WASD</p>
             <p>Pause: Escape or P</p>
+            <p>Touch: swipe on the screen or use the on-screen arrows</p>
         </div>
     </div>
 
@@ -28,6 +29,14 @@
             <span>High Score: <span id="hud-high-score">0</span></span>
         </div>
         <div id="game-board"></div>
+        <!-- On-screen controls (shown only on touch devices) -->
+        <div id="touch-controls" aria-label="Touch controls">
+            <button class="dpad-button dpad-up" data-direction="up" aria-label="Move up">&#9650;</button>
+            <button class="dpad-button dpad-left" data-direction="left" aria-label="Move left">&#9664;</button>
+            <button id="pause-button" class="dpad-button dpad-center" aria-label="Pause">&#10074;&#10074;</button>
+            <button class="dpad-button dpad-right" data-direction="right" aria-label="Move right">&#9654;</button>
+            <button class="dpad-button dpad-down" data-direction="down" aria-label="Move down">&#9660;</button>
+        </div>
         <!-- Pause Overlay -->
         <div id="pause-overlay" class="hidden">
             <p class="pause-text">Paused</p>

@@ -351,3 +351,80 @@ button:focus-visible {
         max-width: min(80vmin, 700px);
     }
 }
+
+/* ===========================================
+   Touch Controls
+   =========================================== */
+
+/* Remove the double-tap zoom delay on all buttons */
+button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Swipes on the game screen must not scroll or zoom the page */
+#game-screen {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* D-pad is hidden on devices with a mouse/keyboard */
+#touch-controls {
+    display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    #touch-controls {
+        display: grid;
+        grid-template-columns: repeat(3, 56px);
+        grid-template-rows: repeat(3, 56px);
+        grid-template-areas:
+            ".     up     ."
+            "left  center right"
+            ".     down   .";
+        gap: 6px;
+        justify-content: center;
+        margin: 0.75rem auto 0 auto;
+    }
+
+    .dpad-button {
+        min-width: 56px;
+        min-height: 56px;
+        padding: 0;
+        font-size: 1.25rem;
+        color: #e0e0e0;
+        background-color: #0f1629;
+        border: 2px solid #1b2a4a;
+        border-radius: 10px;
+    }
+
+    .dpad-button:active {
+        background-color: #1b2a4a;
+    }
+
+    .dpad-up { grid-area: up; }
+    .dpad-left { grid-area: left; }
+    .dpad-center { grid-area: center; font-size: 1rem; }
+    .dpad-right { grid-area: right; }
+    .dpad-down { grid-area: down; }
+
+    /* Keep board + HUD + D-pad inside the viewport (17rem ~ HUD + D-pad + padding) */
+    #hud,
+    #game-board {
+        width: min(calc(100vw - 2rem), 600px, calc(100vh - 17rem));
+        width: min(calc(100vw - 2rem), 600px, calc(100dvh - 17rem));
+    }
+
+    #hud {
+        max-width: none;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.875rem;
+    }
+
+    #game-board {
+        height: min(calc(100vw - 2rem), 600px, calc(100vh - 17rem));
+        height: min(calc(100vw - 2rem), 600px, calc(100dvh - 17rem));
+    }
+}
